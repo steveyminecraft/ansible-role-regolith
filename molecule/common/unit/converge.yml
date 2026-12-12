@@ -94,6 +94,9 @@
         repository_architecture: arm64
         expected_arch: arm64
   tasks:
+    - name: Run i3-only package policy tests
+      ansible.builtin.include_tasks: tasks/test_i3_only.yml
+
     - name: Run package selection tests
       ansible.builtin.include_tasks: tasks/test_package_selection.yml
 

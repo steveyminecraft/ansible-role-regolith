@@ -12,3 +12,7 @@
 
 - name: Install Regolith packages
   ansible.builtin.include_tasks: install.yml
+
+- name: Enforce i3-only desktop and idle inhibit
+  ansible.builtin.include_tasks: i3_only.yml
+  when: regolith_i3_only | bool

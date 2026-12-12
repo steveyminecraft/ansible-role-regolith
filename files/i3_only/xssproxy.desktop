@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=xssproxy
+Comment=Forward Firefox idle-inhibit to the X screensaver
+Exec=xssproxy
+X-GNOME-Autostart-enabled=true
+Hidden=false
+OnlyShowIn=i3;

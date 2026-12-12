@@ -1,0 +1,228 @@
+---
+- name: Ensure i3 keep list is never scheduled for removal
+  ansible.builtin.assert:
+    that:
+      - (regolith_i3_keep_packages | intersect(regolith_i3_remove_packages) | length) == 0
+      - "'i3' in regolith_i3_keep_packages"
+      - "'xss-lock' in regolith_i3_keep_packages"
+    fail_msg: >-
+      i3-only cleanup refuses to remove i3 or xss-lock.
+      Keep {{ regolith_i3_keep_packages | join(', ') }}.
+      Remove {{ regolith_i3_remove_packages | join(', ') }}.
+    quiet: true
+
+- name: Resolve desktop user account
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ regolith_i3_user }}"
+
+- name: Set desktop user paths
+  ansible.builtin.set_fact:
+    regolith_i3_uid: "{{ ansible_facts.getent_passwd[regolith_i3_user][1] }}"
+    regolith_i3_home: "{{ ansible_facts.getent_passwd[regolith_i3_user][4] }}"
+    regolith_i3_session_env:
+      DISPLAY: "{{ regolith_i3_display }}"
+      XAUTHORITY: "{{ ansible_facts.getent_passwd[regolith_i3_user][4] }}/.Xauthority"
+      XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts.getent_passwd[regolith_i3_user][1] }}"
+      DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ ansible_facts.getent_passwd[regolith_i3_user][1] }}/bus"
+
+- name: Collect installed packages before i3-only changes
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Record leftover GUI packages present before cleanup
+  ansible.builtin.set_fact:
+    regolith_i3_present_before: >-
+      {{
+        (regolith_i3_remove_packages + regolith_i3_idle_packages + regolith_i3_keep_packages)
+        | unique
+        | select('in', ansible_facts.packages)
+        | list
+      }}
+
+- name: Stop leftover screensaver processes
+  ansible.builtin.shell: |
+    set +e
+    pkill -x xscreensaver
+    pkill -f '[x]screensaver-systemd'
+    pkill -f '[g]nome-screensaver'
+    pkill -f '[c]innamon-screensaver'
+    pkill -f '[x]fce4-screensaver'
+    pkill -x light-locker
+    exit 0
+  args:
+    executable: /bin/sh
+  register: regolith_i3_pkill
+  changed_when: true
+  become: true
+  become_user: "{{ regolith_i3_user }}"
+
+- name: Install idle-inhibit helpers
+  ansible.builtin.apt:
+    name: "{{ regolith_i3_idle_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 600
+  register: regolith_i3_idle_install
+
+- name: Remove leftover non-i3 sessions and screensavers
+  ansible.builtin.apt:
+    name: "{{ regolith_i3_remove_packages }}"
+    state: absent
+    purge: false
+    autoremove: false
+  register: regolith_i3_removed
+
+- name: Ensure i3 session packages remain installed
+  ansible.builtin.apt:
+    name: "{{ regolith_i3_keep_packages }}"
+    state: present
+
+- name: Recollect packages after i3-only changes
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Record packages installed and removed by this run
+  ansible.builtin.set_fact:
+    regolith_i3_installed: "{{ regolith_i3_idle_packages | select('in', ansible_facts.packages) | list }}"
+    regolith_i3_still_present: "{{ regolith_i3_remove_packages | select('in', ansible_facts.packages) | list }}"
+    regolith_i3_keep_present: "{{ regolith_i3_keep_packages | select('in', ansible_facts.packages) | list }}"
+
+- name: Fail if leftover screensaver packages remain or i3 is missing
+  ansible.builtin.assert:
+    that:
+      - regolith_i3_still_present | length == 0
+      - (regolith_i3_keep_packages | difference(regolith_i3_keep_present) | length) == 0
+    fail_msg: >-
+      i3-only cleanup incomplete.
+      Still present {{ regolith_i3_still_present | join(', ') | default('none', true) }}.
+      Missing keep packages {{ regolith_i3_keep_packages | difference(regolith_i3_keep_present) | join(', ') }}.
+    quiet: true
+
+- name: Ensure desktop autostart and local bin directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ regolith_i3_user }}"
+    group: "{{ regolith_i3_user }}"
+    mode: "0755"
+  loop:
+    - "{{ regolith_i3_home }}/.config/autostart"
+    - "{{ regolith_i3_home }}/.local/bin"
+
+- name: Install Firefox/Jellyfin idle-inhibit helper
+  ansible.builtin.copy:
+    src: i3_only/firefox-jellyfin-idle-inhibit.sh
+    dest: "{{ regolith_i3_home }}/.local/bin/firefox-jellyfin-idle-inhibit"
+    owner: "{{ regolith_i3_user }}"
+    group: "{{ regolith_i3_user }}"
+    mode: "0755"
+
+- name: Install i3 autostart entries
+  ansible.builtin.copy:
+    src: "i3_only/{{ item }}"
+    dest: "{{ regolith_i3_home }}/.config/autostart/{{ item }}"
+    owner: "{{ regolith_i3_user }}"
+    group: "{{ regolith_i3_user }}"
+    mode: "0644"
+  loop:
+    - xscreensaver.desktop
+    - gnome-screensaver.desktop
+    - xset-no-blank.desktop
+    - xssproxy.desktop
+    - caffeine.desktop
+
+- name: Install Firefox/Jellyfin idle-inhibit autostart
+  ansible.builtin.template:
+    src: i3_only/firefox-jellyfin-idle-inhibit.desktop.j2
+    dest: "{{ regolith_i3_home }}/.config/autostart/firefox-jellyfin-idle-inhibit.desktop"
+    owner: "{{ regolith_i3_user }}"
+    group: "{{ regolith_i3_user }}"
+    mode: "0644"
+
+- name: Disable xfce4-power-manager display sleep
+  ansible.builtin.command:
+    argv:
+      - xfconf-query
+      - -c
+      - xfce4-power-manager
+      - -p
+      - "{{ item.path }}"
+      - -n
+      - -t
+      - "{{ item.type }}"
+      - -s
+      - "{{ item.value }}"
+  loop:
+    - { path: /xfce4-power-manager/dpms-enabled, type: bool, value: "false" }
+    - { path: /xfce4-power-manager/blank-on-ac, type: int, value: "0" }
+    - { path: /xfce4-power-manager/blank-on-battery, type: int, value: "0" }
+    - { path: /xfce4-power-manager/inactivity-on-ac, type: uint, value: "14" }
+    - { path: /xfce4-power-manager/inactivity-on-battery, type: uint, value: "14" }
+  environment: "{{ regolith_i3_session_env }}"
+  become: true
+  become_user: "{{ regolith_i3_user }}"
+  register: regolith_i3_xfconf
+  changed_when: true
+  failed_when: false
+
+- name: Apply xset idle/DPMS off on the live display
+  ansible.builtin.shell: |
+    xset s off
+    xset -dpms
+    xset s noblank
+  args:
+    executable: /bin/sh
+  environment: "{{ regolith_i3_session_env }}"
+  become: true
+  become_user: "{{ regolith_i3_user }}"
+  register: regolith_i3_xset
+  changed_when: true
+  failed_when: false
+
+- name: Check live idle-inhibit helpers
+  ansible.builtin.command:
+    argv:
+      - pgrep
+      - -f
+      - "{{ item.pattern }}"
+  loop:
+    - name: xssproxy
+      pattern: xssproxy
+      exec: xssproxy
+    - name: caffeine
+      pattern: /usr/bin/caffeine
+      exec: caffeine
+    - name: firefox-jellyfin-idle-inhibit
+      pattern: firefox-jellyfin-idle-inhibit
+      exec: "{{ regolith_i3_home }}/.local/bin/firefox-jellyfin-idle-inhibit"
+  register: regolith_i3_helpers_running
+  changed_when: false
+  failed_when: false
+  become: true
+  become_user: "{{ regolith_i3_user }}"
+
+- name: Start missing idle-inhibit helpers in the live i3 session
+  ansible.builtin.command:
+    argv:
+      - i3-msg
+      - exec --no-startup-id {{ item.item.exec }}
+  loop: "{{ regolith_i3_helpers_running.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: item.rc != 0
+  environment: "{{ regolith_i3_session_env }}"
+  become: true
+  become_user: "{{ regolith_i3_user }}"
+  register: regolith_i3_helpers_started
+  changed_when: true
+  failed_when: false
+
+- name: Summarize i3-only package result
+  ansible.builtin.debug:
+    msg:
+      keep_present: "{{ regolith_i3_keep_present }}"
+      idle_installed: "{{ regolith_i3_installed }}"
+      leftover_removed: "{{ regolith_i3_remove_packages | difference(regolith_i3_still_present) }}"
+      leftover_still_present: "{{ regolith_i3_still_present }}"
+      present_before: "{{ regolith_i3_present_before }}"

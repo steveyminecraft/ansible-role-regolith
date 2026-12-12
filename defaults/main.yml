@@ -31,3 +31,37 @@ regolith_packages: >-
 
 regolith_ubuntu_packages: "{{ regolith_packages }}"
 regolith_debian_packages: "{{ regolith_packages }}"
+
+# Opt-in leftover GUI cleanup for stock i3 sessions (not Regolith flashback).
+# Do not enable on hosts that use regolith-session-flashback.
+regolith_i3_only: false
+regolith_i3_user: "{{ ansible_user }}"
+regolith_i3_display: ":0"
+regolith_i3_keep_packages:
+  - i3
+  - i3-wm
+  - i3lock
+  - i3status
+  - xss-lock
+regolith_i3_remove_packages:
+  - xscreensaver
+  - xscreensaver-data
+  - xscreensaver-gl
+  - gnome-screensaver
+  - cinnamon-screensaver
+  - xfce4-screensaver
+  - light-locker
+  - xfce4-session
+  - gnome-session
+  - cinnamon
+regolith_i3_idle_packages:
+  - caffeine
+  - xssproxy
+  - x11-xserver-utils
+regolith_i3_screensaver_processes:
+  - xscreensaver
+  - xscreensaver-systemd
+  - gnome-screensaver
+  - cinnamon-screensaver
+  - xfce4-screensaver
+  - light-locker

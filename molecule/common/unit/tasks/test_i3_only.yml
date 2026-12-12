@@ -1,0 +1,32 @@
+---
+- name: Assert i3-only keep and remove lists do not overlap
+  ansible.builtin.assert:
+    that:
+      - (regolith_i3_keep_packages | intersect(regolith_i3_remove_packages) | length) == 0
+      - "'i3' in regolith_i3_keep_packages"
+      - "'i3-wm' in regolith_i3_keep_packages"
+      - "'xss-lock' in regolith_i3_keep_packages"
+      - "'i3' not in regolith_i3_remove_packages"
+      - "'xss-lock' not in regolith_i3_remove_packages"
+    fail_msg: i3-only defaults would remove a kept i3 package.
+
+- name: Assert leftover screensaver packages are scheduled for removal
+  ansible.builtin.assert:
+    that:
+      - "'xscreensaver' in regolith_i3_remove_packages"
+      - "'gnome-screensaver' in regolith_i3_remove_packages"
+      - "'cinnamon-screensaver' in regolith_i3_remove_packages"
+      - "'xfce4-screensaver' in regolith_i3_remove_packages"
+      - "'light-locker' in regolith_i3_remove_packages"
+      - "'xfce4-session' in regolith_i3_remove_packages"
+    fail_msg: i3-only remove list is missing a leftover GUI/screensaver package.
+
+- name: Assert idle inhibit helpers are installed, not removed
+  ansible.builtin.assert:
+    that:
+      - "'caffeine' in regolith_i3_idle_packages"
+      - "'xssproxy' in regolith_i3_idle_packages"
+      - "'caffeine' not in regolith_i3_remove_packages"
+      - "'xssproxy' not in regolith_i3_remove_packages"
+      - not (regolith_i3_only | bool)
+    fail_msg: i3-only idle package selection is unsafe or enabled by default.
