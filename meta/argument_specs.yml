@@ -96,3 +96,43 @@ argument_specs:
         required: false
         description:
           - Package list installed on Debian hosts.
+      regolith_i3_only:
+        type: bool
+        required: false
+        description:
+          - When true, remove leftover non-i3 sessions and screensavers, then inhibit idle during video playback.
+          - Intended for stock i3 sessions. Do not enable on Regolith flashback hosts.
+      regolith_i3_user:
+        type: str
+        required: false
+        description:
+          - Desktop user that owns i3 autostart files and idle-inhibit helpers.
+      regolith_i3_display:
+        type: str
+        required: false
+        description:
+          - X11 display used to apply xset and start session helpers.
+      regolith_i3_keep_packages:
+        type: list
+        elements: str
+        required: false
+        description:
+          - Window-manager packages that must remain installed.
+      regolith_i3_remove_packages:
+        type: list
+        elements: str
+        required: false
+        description:
+          - Leftover desktop-session and screensaver packages to remove.
+      regolith_i3_idle_packages:
+        type: list
+        elements: str
+        required: false
+        description:
+          - Packages installed so Firefox can inhibit idle and DPMS during playback.
+      regolith_i3_screensaver_processes:
+        type: list
+        elements: str
+        required: false
+        description:
+          - Screensaver processes to stop. xss-lock is not in this list.

@@ -1,0 +1,15 @@
+---
+- name: Apply i3-only leftover GUI cleanup and idle inhibit
+  hosts: silver-laptop
+  gather_facts: true
+  become: true
+  vars_files:
+    - ../defaults/main.yml
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
+    regolith_i3_only: true
+  tasks:
+    - name: Apply i3-only cleanup without installing Regolith
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/.."
+        tasks_from: i3_only.yml

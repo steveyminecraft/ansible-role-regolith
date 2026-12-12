@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Caffeine
+Comment=Inhibit idle while a window is full-screen
+Exec=caffeine
+X-GNOME-Autostart-enabled=true
+Hidden=false
+OnlyShowIn=i3;

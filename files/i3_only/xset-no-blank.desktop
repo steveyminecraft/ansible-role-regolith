@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Disable X screensaver and DPMS
+Comment=Keep movies from being interrupted by idle blanking
+Exec=sh -c 'xset s off; xset -dpms; xset s noblank'
+X-GNOME-Autostart-enabled=true
+Hidden=false
+OnlyShowIn=i3;

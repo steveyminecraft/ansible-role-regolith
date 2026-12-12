@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=XScreenSaver
+Exec=xscreensaver -nosplash
+Hidden=true
+X-GNOME-Autostart-enabled=false

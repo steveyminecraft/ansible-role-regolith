@@ -64,6 +64,30 @@ regolith_packages: >-
 
 regolith_ubuntu_packages: "{{ regolith_packages }}"
 regolith_debian_packages: "{{ regolith_packages }}"
+
+# Opt-in leftover GUI cleanup for stock i3 sessions (not Regolith flashback).
+regolith_i3_only: false
+regolith_i3_keep_packages:
+  - i3
+  - i3-wm
+  - i3lock
+  - i3status
+  - xss-lock
+regolith_i3_remove_packages:
+  - xscreensaver
+  - xscreensaver-data
+  - xscreensaver-gl
+  - gnome-screensaver
+  - cinnamon-screensaver
+  - xfce4-screensaver
+  - light-locker
+  - xfce4-session
+  - gnome-session
+  - cinnamon
+regolith_i3_idle_packages:
+  - caffeine
+  - xssproxy
+  - x11-xserver-utils
 ```
 
 The default `regolith_repository_component` value of `v3.4` matches the official install examples for a pinned Regolith release. Set it to `main` to follow the latest stable release in the archive.
@@ -93,6 +117,21 @@ Install regolith:
     - hosts: servers
       roles:
          - { role: regolith }
+```
+
+i3-only leftover GUI cleanup (stock i3 session, not Regolith flashback):
+```yaml
+    - hosts: silver-laptop
+      roles:
+         - { role: regolith, regolith_i3_only: true }
+```
+
+`regolith_i3_only` is **off by default**. When enabled it keeps i3/`xss-lock`, removes leftover sessions/screensavers (`xfce4-session`, `xscreensaver`, `gnome-screensaver`, `cinnamon-screensaver`, `xfce4-screensaver`, `light-locker`), and installs `caffeine` plus `xssproxy` so Firefox/Jellyfin can inhibit idle and DPMS. Do not enable this on a host that uses `regolith-session-flashback`.
+
+On a Devuan i3 laptop the full role validation would reject the derivative distro. Use the standalone playbook instead (it skips repository/install):
+
+```bash
+.venv/bin/ansible-playbook -i inventory/homelab/hosts.yml playbooks/i3-only.yml
 ```
 
 Development / Testing
